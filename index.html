@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>وصّلني V2 — المنصة المجتمعية والتوصيل</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.6;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    h1, h2, h3 { margin: 0 0 10px; }
+    .badge {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    input, select, textarea, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      margin-top: 6px;
+      font-size: 14px;
+    }
+    button {
+      background: var(--accent);
+      color: #06281e;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-dark); color: #fff; }
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1; min-width: 140px; }
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 8px;
+      background: rgba(15, 23, 42, 0.55);
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .status-ok { color: #34d399; }
+    .status-err { color: #f87171; }
+    .disclaimer {
+      font-size: 12px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="row">
+        <div>
+          <h1>وصّلني V2</h1>
+          <div class="muted">ربط مباشر بقاعدة بيانات Supabase وتحديث تلقائي عبر GitHub</div>
+        </div>
+        <div style="text-align: left;">
+          <span id="connStatus" class="badge">جاري الاتصال...</span>
+          <div id="versionInfo" class="muted" style="margin-top: 4px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>إعدادات الاتصال بـ Supabase</h2>
+      <div class="grid">
+        <div>
+          <label class="muted">Project URL</label>
+          <input id="sbUrl" type="text" placeholder="https://xxxx.supabase.co" />
+        </div>
+        <div>
+          <label class="muted">Publishable / Anon Key</label>
+          <input id="sbKey" type="text" placeholder="sb_publishable_... أو eyJ..." />
+        </div>
+      </div>
+      <div class="row" style="margin-top: 10px;">
+        <button onclick="saveConfigAndConnect()">حفظ الاتصال وتحديث البيانات</button>
+        <button class="secondary" onclick="runAutopilot()">تشغيل الطيار الآلي الآن</button>
+      </div>
+      <div id="actionMsg" class="muted" style="margin-top: 8px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>إضافة إعلان / خدمة جديدة</h2>
+      <div class="grid">
+        <div>
+          <label class="muted">العنوان</label>
+          <input id="listingTitle" type="text" placeholder="مثال: توصيل طلبات أو عرض متجر" />
+        </div>
+        <div>
+          <label class="muted">القسم</label>
+          <select id="listingSection">
+            <option value="delivery">توصيل ومشاوير</option>
+            <option value="market">متجر وعروض</option>
+            <option value="services">خدمات ومؤشرات</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted">المحافظة</label>
+          <input id="listingGov" type="text" value="شبوة" />
+        </div>
+        <div>
+          <label class="muted">المديرية</label>
+          <input id="listingDist" type="text" placeholder="مثال: عتق أو سيئون" />
+        </div>
+        <div>
+          <label class="muted">السعر (اختياري)</label>
+          <input id="listingPrice" type="number" placeholder="0" />
+        </div>
+      </div>
+      <label class="muted">التفاصيل</label>
+      <textarea id="listingDesc" rows="2" placeholder="اكتب تفاصيل العرض أو الخدمة..."></textarea>
+      <button style="margin-top: 10px;" onclick="createListing()">نشر الإعلان في قاعدة البيانات</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <h2>الإعلانات والطلبات النشطة</h2>
+        <button class="secondary" style="max-width: 180px;" onclick="loadListings()">تحديث القائمة</button>
+      </div>
+      <div id="listingsBox"><div class="muted">جاري تحميل البيانات...</div></div>
+    </div>
+
+    <div id="disclaimerBox" class="disclaimer">
+      تطبيق وصّلني منصة تقنية وسيطة ومجتمعية لتسهيل الربط وعرض المعلومات فقط، ولا يتبع أي جهة رسمية ولا يتحمل أي مسؤولية قانونية أو مالية عن المعاملات أو الاتفاقات بين الأطراف.
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_URL = "https://cusadxngdstaeagypjnu.supabase.co";
+    const DEFAULT_KEY = "sb_publishable_3OEhYII1YHV27IN02";
+    const VERSION_URL = "https://raw.githubusercontent.com/popnsepjsn-stack/wassilni-v2/main/version.json";
+
+    let sbClient = null;
+
+    function getUrl() {
+      return (localStorage.getItem("wassilni_sb_url") || DEFAULT_URL).trim();
+    }
+    function getKey() {
+      return (localStorage.getItem("wassilni_sb_key") || DEFAULT_KEY).trim();
+    }
+
+    function setMsg(text, isError = false) {
+      const el = document.getElementById("actionMsg");
+      el.className = isError ? "status-err" : "status-ok";
+      el.textContent = text;
+    }
+
+    function initSupabase() {
+      const url = getUrl();
+      const key = getKey();
+      document.getElementById("sbUrl").value = url;
+      document.getElementById("sbKey").value = key;
+
+      if (!window.supabase || !url || !key) {
+        document.getElementById("connStatus").textContent = "بانتظار المفتاح";
+        return;
+      }
+
+      sbClient = window.supabase.createClient(url, key);
+      document.getElementById("connStatus").textContent = "متصل بـ Supabase";
+      loadListings();
+      loadSettings();
+    }
+
+    function saveConfigAndConnect() {
+      const url = document.getElementById("sbUrl").value.trim();
+      const key = document.getElementById("sbKey").value.trim();
+      localStorage.setItem("wassilni_sb_url", url);
+      localStorage.setItem("wassilni_sb_key", key);
+      initSupabase();
+      setMsg("تم حفظ بيانات الاتصال وتحديث الجلسة.");
+    }
+
+    async function checkVersion() {
+      try {
+        const res = await fetch(VERSION_URL + "?t=" + Date.now());
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById("versionInfo").textContent =
+          `الإصدار: ${data.version_name || "2.0.0"} (كود ${data.version_code || 2})`;
+      } catch (_) {}
+    }
+
+    async function loadSettings() {
+      if (!sbClient) return;
+      const { data } = await sbClient
+        .from("autopilot_settings")
+        .select("disclaimer_text")
+        .eq("id", 1)
+        .single();
+      if (data && data.disclaimer_text) {
+        document.getElementById("disclaimerBox").textContent = data.disclaimer_text;
+      }
+    }
+
+    async function loadListings() {
+      const box = document.getElementById("listingsBox");
+      if (!sbClient) {
+        box.innerHTML = '<div class="muted">أدخل المفتاح الكامل ثم اضغط حفظ الاتصال.</div>';
+        return;
+      }
+      const { data, error } = await sbClient
+        .from("listings")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+      if (error) {
+        box.innerHTML = `<div class="status-err">تعذر جلب البيانات: ${error.message}</div>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        box.innerHTML = '<div class="muted">لا توجد إعلانات منشورة بعد. أضف أول إعلان من النموذج بالأعلى.</div>';
+        return;
+      }
+
+      box.innerHTML = data.map(item => `
+        <div class="item">
+          <div class="row">
+            <strong>${escapeHtml(item.title)}</strong>
+            <span class="badge">${escapeHtml(item.governorate)} - ${escapeHtml(item.district)}</span>
+          </div>
+          <div class="muted" style="margin-top: 4px;">${escapeHtml(item.description || "")}</div>
+          <div class="muted" style="margin-top: 6px;">
+            القسم: ${escapeHtml(item.section_type)} ${item.price ? `| السعر: ${item.price} ${escapeHtml(item.currency || "YER")}` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function createListing() {
+      if (!sbClient) {
+        setMsg("يرجى حفظ المفتاح الكامل أولاً.", true);
+        return;
+      }
+      const title = document.getElementById("listingTitle").value.trim();
+      const section_type = document.getElementById("listingSection").value;
+      const governorate = document.getElementById("listingGov").value.trim() || "شبوة";
+      const district = document.getElementById("listingDist").value.trim() || "عام";
+      const priceVal = document.getElementById("listingPrice").value;
+      const description = document.getElementById("listingDesc").value.trim();
+
+      if (!title) {
+        setMsg("اكتب عنوان الإعلان أولاً.", true);
+        return;
+      }
+
+      const { data: profiles } = await sbClient.from("profiles").select("id").limit(1);
+      let ownerId = profiles && profiles[0] ? profiles[0].id : null;
+
+      if (!ownerId) {
+        const { data: newProf, error: pErr } = await sbClient
+          .from("profiles")
+          .insert([{
+            full_name: "المدير العام",
+            role: "admin",
+            governorate,
+            district,
+            account_status: "active"
+          }])
+          .select("id")
+          .single();
+        if (pErr) {
+          setMsg("تعذر إنشاء ملف المدير: " + pErr.message, true);
+          return;
+        }
+        ownerId = newProf.id;
+      }
+
+      const payload = {
+        owner_id: ownerId,
+        section_type,
+        title,
+        description,
+        price: priceVal ? Number(priceVal) : null,
+        governorate,
+        district,
+        status: "active"
+      };
+
+      const { error } = await sbClient.from("listings").insert([payload]);
+      if (error) {
+        setMsg("فشل نشر الإعلان: " + error.message, true);
+        return;
+      }
+
+      document.getElementById("listingTitle").value = "";
+      document.getElementById("listingDesc").value = "";
+      setMsg("تم نشر الإعلان بنجاح في قاعدة البيانات.");
+      loadListings();
+    }
+
+    async function runAutopilot() {
+      if (!sbClient) {
+        setMsg("يرجى حفظ المفتاح الكامل أولاً.", true);
+        return;
+      }
+      const { error } = await sbClient.rpc("run_autopilot_engine");
+      if (error) {
+        setMsg("تعذر تشغيل الطيار الآلي: " + error.message, true);
+      } else {
+        setMsg("تم تشغيل دالة الطيار الآلي بنجاح.");
+        loadListings();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    checkVersion();
+    initSupabase();
+  </script>
+</body>
+  </html>
+  
