@@ -104,7 +104,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" style="display: none;">
       <h2>إعدادات الاتصال بـ Supabase</h2>
       <div class="grid">
         <div>
@@ -154,6 +154,7 @@
       <label class="muted">التفاصيل</label>
       <textarea id="listingDesc" rows="2" placeholder="اكتب تفاصيل العرض أو الخدمة..."></textarea>
       <button style="margin-top: 10px;" onclick="createListing()">نشر الإعلان في قاعدة البيانات</button>
+      <div id="listingMsg" class="muted" style="margin-top: 8px;"></div>
     </div>
 
     <div class="card">
@@ -171,20 +172,21 @@
 
   <script>
     const DEFAULT_URL = "https://cusadxngdstaeagypjnu.supabase.co";
-    const DEFAULT_KEY = "sb_publishable_3OEhYII1YHV27IN02";
+    const DEFAULT_KEY = "sb_publishable_3OEhYII1YHV27lN02nahyw_KOKYI7fr";
     const VERSION_URL = "https://raw.githubusercontent.com/popnsepjsn-stack/wassilni-v2/main/version.json";
 
     let sbClient = null;
 
     function getUrl() {
-      return (localStorage.getItem("wassilni_sb_url") || DEFAULT_URL).trim();
+      return DEFAULT_URL;
     }
     function getKey() {
-      return (localStorage.getItem("wassilni_sb_key") || DEFAULT_KEY).trim();
+      return DEFAULT_KEY;
     }
 
     function setMsg(text, isError = false) {
-      const el = document.getElementById("actionMsg");
+      const el = document.getElementById("listingMsg") || document.getElementById("actionMsg");
+      if (!el) return;
       el.className = isError ? "status-err" : "status-ok";
       el.textContent = text;
     }
@@ -192,8 +194,10 @@
     function initSupabase() {
       const url = getUrl();
       const key = getKey();
-      document.getElementById("sbUrl").value = url;
-      document.getElementById("sbKey").value = key;
+      const urlInput = document.getElementById("sbUrl");
+      const keyInput = document.getElementById("sbKey");
+      if (urlInput) urlInput.value = url;
+      if (keyInput) keyInput.value = key;
 
       if (!window.supabase || !url || !key) {
         document.getElementById("connStatus").textContent = "بانتظار المفتاح";
@@ -207,10 +211,6 @@
     }
 
     function saveConfigAndConnect() {
-      const url = document.getElementById("sbUrl").value.trim();
-      const key = document.getElementById("sbKey").value.trim();
-      localStorage.setItem("wassilni_sb_url", url);
-      localStorage.setItem("wassilni_sb_key", key);
       initSupabase();
       setMsg("تم حفظ بيانات الاتصال وتحديث الجلسة.");
     }
@@ -240,7 +240,7 @@
     async function loadListings() {
       const box = document.getElementById("listingsBox");
       if (!sbClient) {
-        box.innerHTML = '<div class="muted">أدخل المفتاح الكامل ثم اضغط حفظ الاتصال.</div>';
+        box.innerHTML = '<div class="muted">جاري تهيئة الاتصال...</div>';
         return;
       }
       const { data, error } = await sbClient
@@ -274,7 +274,10 @@
 
     async function createListing() {
       if (!sbClient) {
-        setMsg("يرجى حفظ المفتاح الكامل أولاً.", true);
+        initSupabase();
+      }
+      if (!sbClient) {
+        setMsg("تعذر تهيئة الاتصال بقاعدة البيانات.", true);
         return;
       }
       const title = document.getElementById("listingTitle").value.trim();
@@ -336,7 +339,10 @@
 
     async function runAutopilot() {
       if (!sbClient) {
-        setMsg("يرجى حفظ المفتاح الكامل أولاً.", true);
+        initSupabase();
+      }
+      if (!sbClient) {
+        setMsg("تعذر تهيئة الاتصال بقاعدة البيانات.", true);
         return;
       }
       const { error } = await sbClient.rpc("run_autopilot_engine");
@@ -360,5 +366,4 @@
     initSupabase();
   </script>
 </body>
-  </html>
-  
+</html>
